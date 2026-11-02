@@ -39,7 +39,8 @@ export const IMPORTED_FILE_TYPES: SupportedMimeType[] = [
   'image/vnd.adobe.photoshop',
   'application/vnd.adobe.indesign-idml-package',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/zip'
+  'application/zip',
+  'application/json'
 ];
 
 /** What the image library lists: the images a browser can show. */
@@ -222,7 +223,7 @@ export function tenantSources(api: TenantAPI): TenantSource[] {
       ...recordsSource(api, {
         id: FILES_SOURCE_ID,
         description:
-          'files the person brought (Photoshop, InDesign, PowerPoint, PDF, .imgly), newest first, by filename; import one to work on it',
+          'files the person brought (Photoshop, InDesign, PowerPoint, PDF, Lottie, .imgly), newest first, by filename; import one to work on it',
         getSupportedMimeTypes: () => [...IMPORTED_FILE_TYPES]
       }),
       // Only a person brings files, and a person never works on an engine.

@@ -63,7 +63,7 @@ export type PageToRunner =
       format: DownloadFormat;
       name: string;
     }
-  /** A file to import as a new design: `.imgly`, Photoshop, InDesign, PDF or PowerPoint. */
+  /** A file to import as a new design: `.imgly`, Photoshop, InDesign, PDF, PowerPoint or Lottie. */
   | { type: 'design.upload'; id: string; bytes: ArrayBuffer; name: string }
   /** The stored design, for the editor. */
   | { type: 'design.read'; id: string; design: string }
