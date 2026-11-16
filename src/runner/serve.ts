@@ -249,7 +249,31 @@ export function createRunner(opts: { openSession: OpenSession }): Runner {
           const asset = await (
             await ready()
           ).keepImage(
-            new File([message.bytes], message.name, { type: message.mimeType })
+            new File([message.bytes], message.name, { type: message.mimeType }),
+            message.thumbnail === undefined
+              ? undefined
+              : new File(
+                  [message.thumbnail],
+                  message.name.replace(/(\.[^.]*)?$/, '.png'),
+                  { type: 'image/png' }
+                )
+          );
+          page.postMessage({ type: 'image.kept', id: message.id, asset });
+        } catch (error) {
+          failed(message.id, error);
+        }
+        return;
+      case 'video.frame':
+        try {
+          const asset = await (
+            await ready()
+          ).keepFrame(
+            message.uri,
+            new File(
+              [message.png],
+              `${/([^/]*?)(\.[^./]*)?$/.exec(message.uri)?.[1] ?? 'frame'}.png`,
+              { type: 'image/png' }
+            )
           );
           page.postMessage({ type: 'image.kept', id: message.id, asset });
         } catch (error) {

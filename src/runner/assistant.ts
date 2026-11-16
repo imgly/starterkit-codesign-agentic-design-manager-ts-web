@@ -13,7 +13,9 @@ import {
   BRAND_COLORS_SOURCE_ID,
   BRAND_TYPEFACE_SOURCE_ID,
   FILES_SOURCE_ID,
-  IMAGE_UPLOAD_SOURCE_ID
+  IMAGE_UPLOAD_SOURCE_ID,
+  VIDEO_UPLOAD_SOURCE_ID,
+  AUDIO_UPLOAD_SOURCE_ID
 } from '../brand/sources.js';
 import { TENANT_PROFILES } from '../brand/tenants.js';
 import { sessionPlugins } from '../plugins.js';
@@ -58,8 +60,19 @@ export const openAssistant =
 
     const preview = codesign.tools.find((t) => t.name === 'preview');
 
-    const kept = async (file: File, sourceId: string, size?: ImageSize) => {
-      const asset = await hosting.files.upload(sourceId, file, 'upload', size);
+    const kept = async (
+      file: File,
+      sourceId: string,
+      size?: ImageSize,
+      thumbnail?: File
+    ) => {
+      const asset = await hosting.files.upload(
+        sourceId,
+        file,
+        'upload',
+        size,
+        thumbnail
+      );
       if (asset === undefined) throw new Error(`${file.name} was not kept`);
       return asset;
     };
@@ -87,11 +100,22 @@ export const openAssistant =
         const first = (await codesign.edit(FIRST_PAGE, { design })).value as
           | (DesignSize & { page: number })
           | undefined;
+        const {
+          page: _page,
+          duration,
+          ...still
+        } = first ?? { page: 0, width: 0, height: 0, unit: 'Pixel' };
+        // An mp4 only where the executor encodes video: IMG.LY's image does not.
+        const video =
+          duration !== undefined &&
+          (await codesign.handshake({ design })).capabilities.video;
         const result = await preview?.call(
           {
             design,
             version,
-            ...(first !== undefined ? { blockIds: [first.page] } : {})
+            ...(first !== undefined ? { blockIds: [first.page] } : {}),
+            // The middle of a video, past a fade-in or an intro animation that leaves its first frame blank.
+            ...(video ? { time: duration / 2 } : {})
           },
           {}
         );
@@ -99,12 +123,7 @@ export const openAssistant =
         if (result?.isError === true || image?.type !== 'image') {
           throw new Error(`no preview of ${design}`);
         }
-        const { page: _page, ...size } = first ?? {
-          page: 0,
-          width: 0,
-          height: 0,
-          unit: 'Pixel'
-        };
+        const size = video ? { ...still, duration } : still;
         const png = Uint8Array.from(atob(image.data), (c) => c.charCodeAt(0));
         return hosting.thumbnails.put(design, version, png, size);
       },
@@ -126,13 +145,26 @@ export const openAssistant =
         });
         return design;
       },
-      // As the agent's uploads: kept in the tenant's files and listed first in its image library.
-      keepImage: async (file) =>
-        kept(
-          file,
-          IMAGE_UPLOAD_SOURCE_ID,
-          imageSizeOf(new Uint8Array(await file.arrayBuffer()), file.type)
-        ),
+      // As the agent's uploads: kept in the tenant's files and listed first in the library of its kind.
+      keepImage: async (file, thumbnail) =>
+        file.type.startsWith('video/')
+          ? kept(file, VIDEO_UPLOAD_SOURCE_ID, undefined, thumbnail)
+          : file.type.startsWith('audio/')
+            ? kept(file, AUDIO_UPLOAD_SOURCE_ID)
+            : kept(
+                file,
+                IMAGE_UPLOAD_SOURCE_ID,
+                imageSizeOf(new Uint8Array(await file.arrayBuffer()), file.type)
+              ),
+      keepFrame: async (uri, png) => {
+        const asset = await hosting.files.frame(
+          VIDEO_UPLOAD_SOURCE_ID,
+          uri,
+          png
+        );
+        if (asset === undefined) throw new Error(`no video ${uri} to frame`);
+        return asset;
+      },
       history: hosting.history,
       ...(hosting.keepPreview !== undefined
         ? { keepPreview: hosting.keepPreview }
@@ -154,4 +186,7 @@ const brandRule = (tenant: string) => {
 const EXTENSIONS: Record<string, string> = { jpeg: 'jpg', pdfx: 'pdf' };
 
 const FIRST_PAGE = `const [page] = engine.scene.getPages();
-return { page, width: engine.block.getWidth(page), height: engine.block.getHeight(page), unit: engine.scene.getDesignUnit() };`;
+const size = { page, width: engine.block.getWidth(page), height: engine.block.getHeight(page), unit: engine.scene.getDesignUnit() };
+let video = false;
+try { video = engine.block.getEnum(engine.scene.get(), 'scene/mode') === 'Video'; } catch {}
+return video ? { ...size, duration: engine.block.getDuration(page) } : size;`;

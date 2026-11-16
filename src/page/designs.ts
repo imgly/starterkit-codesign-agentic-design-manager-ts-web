@@ -12,6 +12,7 @@ import type {
 } from '../protocol.js';
 import { chosenTenant, el } from './brand.js';
 import { ago, sizeLabel } from './format.js';
+import { videoFrame } from './video-frame.js';
 
 interface Shown {
   card: DesignCard;
@@ -55,7 +56,7 @@ export function designsHome(opts: {
   const ask = (
     message: Extract<
       PageToRunner,
-      { type: 'design.read' | 'design.save' | 'image.upload' }
+      { type: 'design.read' | 'design.save' | 'image.upload' | 'video.frame' }
     >,
     transfer?: Transferable[]
   ) =>
@@ -127,11 +128,12 @@ export function designsHome(opts: {
       ...(size !== undefined ? [size] : []),
       `edited ${ago(item.card.updatedAt)}`
     ].join(' · ');
+    $('view-mp4').hidden = item.size?.duration === undefined;
     Object.assign($<HTMLImageElement>('view-image'), {
       src: item.thumb?.url ?? '',
       alt: [item.card.title, size].filter(Boolean).join(', ')
     });
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   };
 
   const download = (format: DownloadFormat) => {
@@ -150,6 +152,7 @@ export function designsHome(opts: {
   $('view-png').addEventListener('click', () => download('png'));
   $('view-pdf').addEventListener('click', () => download('pdf'));
   $('view-imgly').addEventListener('click', () => download('imgly'));
+  $('view-mp4').addEventListener('click', () => download('mp4'));
   $('view-ask').addEventListener('click', () => {
     dialog.close();
     if (open !== undefined) opts.ask(open.card);
@@ -170,22 +173,36 @@ export function designsHome(opts: {
         openEditorModal({
           title,
           license,
-          ...tenantEditor(chosenTenant(), async (file) => {
-            const bytes = await file.arrayBuffer();
-            const m = await ask(
-              {
-                type: 'image.upload',
-                id: next('i'),
-                bytes,
-                name: file.name,
-                mimeType: file.type
-              },
-              [bytes]
-            );
-            if (m.type !== 'image.kept')
-              throw new Error(`${file.name} was not kept`);
-            return m.asset;
-          }),
+          ...tenantEditor(
+            chosenTenant(),
+            async (file) => {
+              const bytes = await file.arrayBuffer();
+              const thumbnail = file.type.startsWith('video/')
+                ? await (await videoFrame(file))?.arrayBuffer()
+                : undefined;
+              const m = await ask(
+                {
+                  type: 'image.upload',
+                  id: next('i'),
+                  bytes,
+                  name: file.name,
+                  mimeType: file.type,
+                  ...(thumbnail !== undefined ? { thumbnail } : {})
+                },
+                thumbnail !== undefined ? [bytes, thumbnail] : [bytes]
+              );
+              if (m.type !== 'image.kept')
+                throw new Error(`${file.name} was not kept`);
+              return m.asset;
+            },
+            async (uri, png) => {
+              const bytes = await png.arrayBuffer();
+              await ask(
+                { type: 'video.frame', id: next('f'), uri, png: bytes },
+                [bytes]
+              );
+            }
+          ),
           async read() {
             const m = await ask({ type: 'design.read', id: next('r'), design });
             if (m.type !== 'design.content')
@@ -322,6 +339,9 @@ export function designsHome(opts: {
             };
             item.size = message.size;
             render();
+            // The open view learns its size, and whether the design has an mp4, once its render arrives.
+            // By id: a newer `designs` list replaced the object the view opened.
+            if (dialog.open && open?.card.id === item.card.id) show(item);
           }
           pump();
           return true;

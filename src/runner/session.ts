@@ -47,8 +47,10 @@ export interface RunnerSession {
   ): Promise<string | undefined>;
   /** Imports a file, named `name`, as a new design; its id. */
   upload(bytes: Uint8Array, name: string): Promise<string>;
-  /** An image a person adds in the editor, kept and listed first in the tenant's image library. */
-  keepImage(file: File): Promise<AssetResult>;
+  /** A file a person adds in the editor, listed first in the tenant's library of its kind; a video with `thumbnail`. */
+  keepImage(file: File, thumbnail?: File): Promise<AssetResult>;
+  /** A frame the page made for a listed video without a thumbnail, such as one the agent generated. */
+  keepFrame(uri: string, png: File): Promise<AssetResult>;
   /** This tenant's conversation with the agent, as pi keeps it. */
   history: TenantHosting['history'];
   keepPreview?: TenantHosting['keepPreview'];

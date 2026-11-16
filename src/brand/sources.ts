@@ -23,6 +23,8 @@ export type AssetsQueryResult = SDKAssetsQueryResult<AssetResult>;
 export const BRAND_TYPEFACE_SOURCE_ID = 'demo.brand.typeface';
 export const BRAND_COLORS_SOURCE_ID = 'demo.brand.colors';
 export const IMAGE_UPLOAD_SOURCE_ID = 'demo.tenant.image.upload';
+export const VIDEO_UPLOAD_SOURCE_ID = 'demo.tenant.video.upload';
+export const AUDIO_UPLOAD_SOURCE_ID = 'demo.tenant.audio.upload';
 export const FONT_UPLOAD_SOURCE_ID = 'demo.tenant.fonts';
 export const FILES_SOURCE_ID = 'demo.tenant.files';
 export const DESIGNS_SOURCE_ID = 'demo.designs';
@@ -111,12 +113,22 @@ export interface TenantSource {
 export interface TenantAPI {
   find(sourceId: string, q: AssetQueryData): Promise<AssetsQueryResult>;
   get(sourceId: string, id: string): Promise<AssetResult | null>;
-  /** `size`: an image's, to keep as `meta.width` and `meta.height`; every image asset carries it. */
+  /**
+   * `size`: an image's, to keep as `meta.width` and `meta.height`; every image asset carries it. `thumbnail`: an image
+   * of a video, kept as a file of its own and named by `meta.thumbUri`.
+   */
   upload(
     sourceId: string,
     file: File,
     action: UploadAction,
-    size?: ImageSize
+    size?: ImageSize,
+    thumbnail?: File
+  ): Promise<AssetResult | undefined>;
+  /** A listed asset with no `meta.thumbUri` gets `thumbnail` as its own; one that has one keeps it. `undefined`: not listed. */
+  frame(
+    sourceId: string,
+    id: string,
+    thumbnail: File
   ): Promise<AssetResult | undefined>;
   url(uri: string): string | undefined | Promise<string | undefined>;
   bytes(uri: string): Promise<Uint8Array>;
@@ -194,13 +206,28 @@ export function tenantSources(api: TenantAPI): TenantSource[] {
         id: IMAGE_UPLOAD_SOURCE_ID,
         description:
           "this customer's image library: their logo, every picture they uploaded and every image you generated, labelled by filename, newest first",
-        // Video, audio and a transcript land here too, kept but not listed.
-        getSupportedMimeTypes: () => [
-          ...LISTED_IMAGE_TYPES,
-          'video/*',
-          'audio/*',
-          'application/json'
-        ]
+        // A transcript lands here too, kept but not listed.
+        getSupportedMimeTypes: () => [...LISTED_IMAGE_TYPES, 'application/json']
+      },
+      { writable: true }
+    ),
+    recordsSource(
+      api,
+      {
+        id: VIDEO_UPLOAD_SOURCE_ID,
+        description:
+          "this customer's video clips: every clip they uploaded and every video you generated, labelled by filename, newest first",
+        getSupportedMimeTypes: () => ['video/*']
+      },
+      { writable: true }
+    ),
+    recordsSource(
+      api,
+      {
+        id: AUDIO_UPLOAD_SOURCE_ID,
+        description:
+          "this customer's audio: every sound or music file they uploaded and all audio you generated, labelled by filename, newest first",
+        getSupportedMimeTypes: () => ['audio/*']
       },
       { writable: true }
     ),

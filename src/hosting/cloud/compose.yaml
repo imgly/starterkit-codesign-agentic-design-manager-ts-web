@@ -8,8 +8,8 @@
 name: codesign-design-manager
 
 x-executor:
-  &executor # IMG.LY's published image, the same version as this starter kit's @imgly/codesign-sdk.
-  image: ${EXECUTOR_IMAGE:-imgly/codesign-executor:1.85.0}
+  &executor # IMG.LY's published video image (x64), the same version as this starter kit's @imgly/codesign-sdk.
+  image: ${EXECUTOR_IMAGE:-imgly/codesign-executor:1.86.0-video}
   # One conversation per executor: it exits about 3½ min after that conversation's last call and comes back empty.
   # The binding and /tmp are in memory, so the restarted container is a clean one that no conversation holds.
   restart: always
@@ -22,11 +22,15 @@ x-executor:
   security_opt: ['no-new-privileges:true']
   pids_limit: 256
   mem_limit: 2g
-  cpus: 1
+  # Two: one renders a video's frames, one encodes them.
+  cpus: 2
   environment:
     # Your CoDesign licence key: every export of these executors is charged to it.
     IMGLY_CESDK_LICENSE: ${IMGLY_CESDK_LICENSE:?set IMGLY_CESDK_LICENSE in .env. Contact sales (https://img.ly/forms/contact-sales/) to get a CoDesign license key.}
     EXECUTOR_TOKEN: ${EXECUTOR_TOKEN:?set EXECUTOR_TOKEN in .env}
+    # The engine sends every *.localhost name to its own container, so it asks nginx's proxy (nginx.conf.template) for
+    # each http:// URL: the store's http://store.localhost:<port>/store/… and any other host's. https:// goes direct.
+    http_proxy: http://nginx:3128
 
 services:
   executor-1: *executor
@@ -51,8 +55,9 @@ services:
     ports: ['127.0.0.1:${CLOUD_PORT:-8790}:${CLOUD_PORT:-8790}']
     networks:
       default:
-        # A file's URL must be one the browser and the executors both open: http://store.localhost:<port>/store/…
-        # The browser maps *.localhost to this machine; the executors find nginx under this name.
+        # A file's URL must be one the browser and the containers all open: http://store.localhost:<port>/store/…
+        # The browser maps *.localhost to this machine; the runner finds nginx under this name, and so does nginx's
+        # proxy for the executors.
         aliases: [store.localhost]
 
   # The runner: the starter kit's agent loop and its server (src/hosting/cloud/runner/), bundled by `pnpm run build:runner`.

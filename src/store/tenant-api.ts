@@ -8,13 +8,15 @@ import type {
 } from '@imgly/codesign-sdk';
 
 import {
+  AUDIO_UPLOAD_SOURCE_ID,
   FILES_SOURCE_ID,
   FONT_UPLOAD_SOURCE_ID,
   IMAGE_UPLOAD_SOURCE_ID,
   LISTED_IMAGE_TYPES,
   page,
   type AssetResult,
-  type TenantAPI
+  type TenantAPI,
+  VIDEO_UPLOAD_SOURCE_ID
 } from '../brand/sources.js';
 
 /**
@@ -39,6 +41,12 @@ export const orMissing = <T>(read: Promise<T>): Promise<T | undefined> =>
   });
 
 const FILE_NAME = /^[a-f0-9]{64}(\.[a-z0-9]{1,5})?$/;
+
+/** The clips each clip library lists. */
+const CLIP_TYPES: Record<string, RegExp> = {
+  [VIDEO_UPLOAD_SOURCE_ID]: /^video\//,
+  [AUDIO_UPLOAD_SOURCE_ID]: /^audio\//
+};
 
 /**
  * `tenants/<tenant>/sources/<id>.json` holds a source's records, newest first, and `tenants/<tenant>/files/<sha256>.<ext>`
@@ -114,21 +122,42 @@ export function tenantAPI(
       sourceId: string,
       file: File,
       action: UploadAction,
-      size?: ImageSize
+      size?: ImageSize,
+      thumbnail?: File
     ): Promise<AssetResult | undefined> {
       if (sourceId === IMAGE_UPLOAD_SOURCE_ID) {
         if (action === 'saveComponent') return undefined;
         const image = LISTED_IMAGE_TYPES.some((t) => t === file.type);
         if (action === 'upload' && !image) {
           throw new Error(
-            `${file.name} is not an image this library takes: PNG, JPEG, WebP, GIF or SVG.`
+            `${file.name} is not a file this library takes: an image (PNG, JPEG, WebP, GIF or SVG).`
           );
         }
         const kept = await keep(file, size);
-        if (action !== 'upload' && !(action === 'generate' && image)) {
+        if (!image || (action !== 'upload' && action !== 'generate')) {
           return kept;
         }
         const asset = named(kept, file.name);
+        await listFirst(sourceId, asset);
+        return asset;
+      }
+      const clipType = CLIP_TYPES[sourceId];
+      if (clipType !== undefined) {
+        if (action === 'saveComponent') return undefined;
+        if (!clipType.test(file.type)) {
+          throw new Error(
+            `${file.name} is not a file this library takes: ${sourceId === VIDEO_UPLOAD_SOURCE_ID ? 'a video' : 'audio'}.`
+          );
+        }
+        const kept = await keep(file);
+        if (action !== 'upload' && action !== 'generate') return kept;
+        const asset = named(kept, file.name);
+        if (thumbnail !== undefined) {
+          asset.meta = {
+            ...asset.meta,
+            thumbUri: (await keep(thumbnail)).meta!.uri!
+          };
+        }
         await listFirst(sourceId, asset);
         return asset;
       }
@@ -142,6 +171,25 @@ export function tenantAPI(
         return asset;
       }
       return undefined;
+    },
+    frame(sourceId: string, id: string, thumbnail: File) {
+      const next = writes.then(async () => {
+        const all = await records(sourceId);
+        const at = all.findIndex((a) => a.id === id);
+        if (at < 0) return undefined;
+        if (all[at].meta?.thumbUri !== undefined) return all[at];
+        all[at] = {
+          ...all[at],
+          meta: {
+            ...all[at].meta,
+            thumbUri: (await keep(thumbnail)).meta!.uri!
+          }
+        };
+        await fs.writeFile(recordsAt(sourceId), JSON.stringify(all));
+        return all[at];
+      });
+      writes = next.catch(() => undefined);
+      return next;
     },
     url: () => undefined,
     async bytes(uri: string): Promise<Uint8Array> {

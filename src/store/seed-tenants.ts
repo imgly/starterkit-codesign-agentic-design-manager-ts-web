@@ -12,6 +12,8 @@ import {
   BRAND_TYPEFACE_SOURCE_ID,
   FILES_SOURCE_ID,
   FONT_UPLOAD_SOURCE_ID,
+  VIDEO_UPLOAD_SOURCE_ID,
+  AUDIO_UPLOAD_SOURCE_ID,
   IMAGE_UPLOAD_SOURCE_ID,
   type AssetResult,
   type TenantAPI
@@ -27,12 +29,14 @@ const slug = (name: string) =>
 const channel = (hex: string, at: number) =>
   parseInt(hex.slice(at, at + 2), 16) / 255;
 
-/** The brand sources' records: CE.SDK assets with a typeface or colour payload; none yet for imports and fonts. */
+/** The brand sources' records: CE.SDK assets with a typeface or colour payload; none yet for imports, fonts, video and audio. */
 function brandRecords(tenantId: string): Record<string, AssetResult[]> {
   const profile = TENANT_PROFILES.find((p) => p.tenantId === tenantId);
   return {
     [FILES_SOURCE_ID]: [],
     [FONT_UPLOAD_SOURCE_ID]: [],
+    [VIDEO_UPLOAD_SOURCE_ID]: [],
+    [AUDIO_UPLOAD_SOURCE_ID]: [],
     [BRAND_TYPEFACE_SOURCE_ID]: (BRAND_TYPEFACES[tenantId] ?? []).map(
       ({ name, role, fonts }) => ({
         id: slug(name),

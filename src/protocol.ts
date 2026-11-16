@@ -42,6 +42,8 @@ export interface DesignSize {
   width: number;
   height: number;
   unit: string;
+  /** Its length in seconds: a video design (its scene in Video mode) that this hosting's executor exports as an mp4. */
+  duration?: number;
 }
 
 export type PageToRunner =
@@ -67,14 +69,18 @@ export type PageToRunner =
   | { type: 'design.upload'; id: string; bytes: ArrayBuffer; name: string }
   /** The stored design, for the editor. */
   | { type: 'design.read'; id: string; design: string }
-  /** An image a person adds in the editor: kept among the tenant's files and listed first in its image library. */
+  /** A file a person adds in the editor, listed first in the tenant's library of its kind: an image, a video or audio. */
   | {
       type: 'image.upload';
       id: string;
       bytes: ArrayBuffer;
       name: string;
       mimeType: string;
+      /** A video's: a PNG of one of its frames, its thumbnail. */
+      thumbnail?: ArrayBuffer;
     }
+  /** A frame the page made for a listed video that has no thumbnail: kept as its `meta.thumbUri`. */
+  | { type: 'video.frame'; id: string; uri: string; png: ArrayBuffer }
   /** The editor's save: only while the design is still at `ifMatch`. */
   | ({
       type: 'design.save';
@@ -85,7 +91,7 @@ export type PageToRunner =
     } & DesignBytes);
 
 /** What the design view downloads. */
-export type DownloadFormat = 'png' | 'pdf' | 'imgly';
+export type DownloadFormat = 'png' | 'pdf' | 'imgly' | 'mp4';
 
 /** A design's content between the page and the runner: a scene string, or an archive's bytes (transferred). */
 export type DesignBytes = { scene: string } | { archive: ArrayBuffer };

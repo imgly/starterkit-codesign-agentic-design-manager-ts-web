@@ -29,7 +29,7 @@ Terms used below: **CE.SDK** is IMG.LY's design engine and editor. A
 (`@imgly/codesign-sdk`) gives an AI model the tools to find, read, change,
 preview and export designs. The **executor** is where those tools run a
 CE.SDK engine: IMG.LY's published Docker image,
-`imgly/codesign-executor:1.85.0`, which you run unchanged. The
+`imgly/codesign-executor:1.86.0-video` (its video image), which you run unchanged. The
 **runner** is your server that runs the agent loop with those tools
 (`src/hosting/cloud/runner/`, a Node server). The **store** keeps designs and
 files and serves them by URL.
@@ -178,9 +178,22 @@ it a token.
   image from the editor goes up through the runner.
 - **One URL for each file, on all sides.** A design names its images by URL,
   so the browser, the runner and the executors must all open it:
-  `http://store.localhost:8790/store/…` works on this machine (Chrome sends
-  `*.localhost` here) and in the containers (Compose gives nginx that name).
-  Online, it is your store's `https` address.
+  `http://store.localhost:8790/store/…` works on this machine (browsers send
+  `*.localhost` here) and in the containers: Compose gives nginx that name,
+  and the executors' engine, which sends every `*.localhost` name to its own
+  container, asks a proxy in nginx for each `http://` URL (`http_proxy` in
+  `compose.yaml`). The proxy fetches it from the host the URL names, so an
+  image on another `http://` server still loads. Online, it is your store's
+  `https` address, and the executors need no proxy: drop it, or restrict it
+  to your store's host.
+- **Video is on**: the executors run the video image,
+  `imgly/codesign-executor:1.86.0-video`, so the agent exports MP4, WebM, M4A,
+  WAV and WebM audio, and each executor gets 2 CPUs and 2 GB, as
+  [a video executor needs](https://img.ly/docs/cesdk/codesign/deploy/host-the-executor-cdshst/#size-video-executors).
+  The video image is x64 only: on an arm64 machine, such as a Mac with Apple
+  silicon, Docker runs it emulated and far slower. To export images only at
+  full speed there, set `EXECUTOR_IMAGE=imgly/codesign-executor:1.86.0` in
+  `.env`.
 - **Each executor serves one conversation** (a chat, here), exits about 3½
   minutes after its last call and restarts empty. Two executors are two chats
   at a time; a third waits up to 60 s, then fails with a message. Add services
@@ -224,7 +237,7 @@ can both open, containers of IMG.LY's image, and your sign-in's issuer.
   delivered
   ([billing](https://img.ly/docs/cesdk/codesign/deploy/host-the-executor-cdshst/#billing)).
 - **Your balance** is in your
-  [IMG.LY dashboard](https://img.ly/dashboard/credit-balance). For prices,
+  [CoDesign dashboard](https://codesign.co/dashboard/credit-balance), where you sign in with your IMG.LY account. For prices,
   [contact sales](https://img.ly/forms/contact-sales/).
 
 ## The same tools as an MCP server

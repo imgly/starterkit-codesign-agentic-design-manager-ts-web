@@ -3,7 +3,7 @@
 export const USAGE_POINTS = [
   'This is a sample app, and its data can be deleted: download the designs you want to keep.',
   'The assistant’s model calls and the images it generates are paid in IMG.LY AI credits. Your prompts, previews and generated images go to IMG.LY’s AI gateway and to third-party AI models (for example Anthropic for the assistant, and image models for generation).',
-  'Exports (a PNG or PDF you download, and every one the assistant makes) are paid by the platform’s license, as they would be by the product you build. Saving, editing and an .imgly download are free.'
+  'Exports (a PNG, PDF or MP4 you download, and every one the assistant makes) are paid by the platform’s license, as they would be by the product you build. Saving, editing and an .imgly download are free.'
 ];
 
 const list = () => {

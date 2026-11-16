@@ -43,3 +43,27 @@ server {
     proxy_send_timeout 300s;
   }
 }
+
+# The executors' http_proxy, inside Compose's network only (no published port): their engine sends every *.localhost
+# name to its own container, so it asks here for each plain-http URL, which goes on to the host the URL names. Compose's
+# DNS answers store.localhost with this nginx, so the store's URLs reach the store above; any other host is fetched as is,
+# as an executor without the proxy would. It is open to every container on this network: on a real network, restrict it
+# to your store's host, or drop it once the store is https (the engine fetches https itself).
+server {
+  listen 3128;
+  # As the main server's: a design, an export or a large clip passes, and a long answer is not cut.
+  client_max_body_size 300m;
+  client_body_buffer_size 16m;
+  location / {
+    # A request this proxy already passed on came back to it: a URL naming the proxy itself, under any spelling.
+    if ($http_x_executor_proxy) { return 508; }
+    proxy_set_header X-Executor-Proxy 1;
+    proxy_pass http://$http_host$request_uri;
+    # HTTP/1.1, so a chunked body streams instead of being buffered first.
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+  }
+}
