@@ -29,7 +29,7 @@ export const DEFAULT_MAX_COST_USD = 2;
 export const RETRY_DELAYS_MS: readonly number[] = [2000, 4000, 8000];
 
 const SYSTEM_PROMPT = [
-  'You are the design assistant in a demo. Your tools edit one design, held by a',
+  'You are a design assistant. Your tools edit one design, held by a',
   'real design engine.',
   '',
   'When you are done, describe in one or two sentences what you made.'
@@ -37,12 +37,13 @@ const SYSTEM_PROMPT = [
 
 export interface DesignAgentOptions {
   tools: readonly CoDesignTool[];
-  /** The agent's role, ahead of `instructions`; default: the chat demo's design assistant. */
+  /** The agent's role, ahead of `instructions`; default: a design assistant. */
   systemPrompt?: string;
   /** The SDK's `instructions`, appended to the system prompt. */
   instructions: string;
   gatewayBaseURL: string;
-  model: string;
+  /** A gateway model id, or the whole model where the id is not enough (provider routing, compat, a price). */
+  model: string | Model<'openai-completions'>;
   /** The bearer for each model request: the session's token (`startSession`). */
   getApiKey: () => Promise<string>;
   onEvent: (event: AgentEvent) => void;
@@ -55,8 +56,11 @@ export interface DesignAgentOptions {
 }
 
 export interface DesignAgent {
-  /** `model`: switch to this gateway model id from this turn on. */
-  prompt(text: string, model?: string): Promise<TurnReport>;
+  /** `model`: switch to this gateway model id, or this whole model, from this turn on. */
+  prompt(
+    text: string,
+    model?: string | Model<'openai-completions'>
+  ): Promise<TurnReport>;
   abort(): void;
   /** The conversation so far, to save and continue later. */
   messages(): readonly unknown[];
@@ -64,6 +68,10 @@ export interface DesignAgent {
 
 export function createDesignAgent(opts: DesignAgentOptions): DesignAgent {
   const maxCostUsd = opts.maxCostUsd ?? DEFAULT_MAX_COST_USD;
+  const modelOf = (model: string | Model<'openai-completions'>) =>
+    typeof model === 'string'
+      ? gatewayModel(opts.gatewayBaseURL, model)
+      : model;
   const retryDelaysMs = opts.retryDelaysMs ?? RETRY_DELAYS_MS;
   let aborted = false;
   let wake: (() => void) | undefined;
@@ -80,7 +88,7 @@ export function createDesignAgent(opts: DesignAgentOptions): DesignAgent {
       systemPrompt: [opts.systemPrompt ?? SYSTEM_PROMPT, opts.instructions]
         .filter((part) => part !== '')
         .join('\n\n'),
-      model: gatewayModel(opts.gatewayBaseURL, opts.model),
+      model: modelOf(opts.model),
       thinkingLevel: opts.thinkingLevel ?? 'medium',
       tools: opts.tools.map((tool) =>
         bridgeTool(tool, (error) => {
@@ -170,7 +178,7 @@ export function createDesignAgent(opts: DesignAgentOptions): DesignAgent {
   return {
     async prompt(text, model) {
       if (model !== undefined) {
-        agent.state.model = gatewayModel(opts.gatewayBaseURL, model);
+        agent.state.model = modelOf(model);
       }
       turn = {
         guard: new RepeatedErrorGuard(),

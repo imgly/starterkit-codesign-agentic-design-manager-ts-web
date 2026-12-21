@@ -286,8 +286,8 @@ export function createRunner(opts: { openSession: OpenSession }): Runner {
           if (stored === undefined) {
             throw new Error(`no design ${message.design}`);
           }
-          if ('uri' in stored.content) {
-            throw new Error('a design stored by URL does not open here');
+          if ('uri' in stored.content || 'key' in stored.content) {
+            throw new Error('a design stored by URL or key does not open here');
           }
           const head = {
             type: 'design.content' as const,

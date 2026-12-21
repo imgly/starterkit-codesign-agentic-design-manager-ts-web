@@ -1,4 +1,4 @@
-// The messages both demos' pages and runners share: what an agent turn shows, and the token requests.
+// The messages the pages and the runners share: what an agent turn shows, and the token requests.
 
 /** What a page shows of an agent turn, as it happens or when a saved conversation is replayed. */
 export type AgentEvent =
@@ -9,7 +9,8 @@ export type AgentEvent =
   /** `uri`: a `data:` uri of the image, or a link where the runner's hosting kept it. */
   | { type: 'preview'; tool: string; uri: string }
   | { type: 'cost'; usd: number }
-  | { type: 'message'; text: string }
+  /** `interim`: the model wrote it beside its tool calls, on the way to its reply. */
+  | { type: 'message'; text: string; interim?: true }
   | { type: 'error'; message: string };
 
 export interface TurnReport {

@@ -8,9 +8,9 @@
 name: codesign-design-manager
 
 x-executor:
-  &executor # IMG.LY's published video image (x64), the same version as this starter kit's @imgly/codesign-sdk.
-  image: ${EXECUTOR_IMAGE:-imgly/codesign-executor:1.86.0-video}
-  # One conversation per executor: it exits about 3½ min after that conversation's last call and comes back empty.
+  &executor # IMG.LY's published video image, the same version as this starter kit's @imgly/codesign-sdk.
+  image: ${EXECUTOR_IMAGE:-imgly/codesign-executor:1.88.0-video}
+  # One conversation per executor: it exits about a minute after that conversation's last call and comes back empty.
   # The binding and /tmp are in memory, so the restarted container is a clean one that no conversation holds.
   restart: always
   read_only: true
@@ -20,8 +20,10 @@ x-executor:
     - /var/lib/codesign-executor:uid=1000,gid=1000,mode=0700
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']
-  pids_limit: 256
-  mem_limit: 2g
+  # Video decoders start threads per clip by the host's cores: 256 is too few for a design with many clips.
+  pids_limit: 4096
+  # A design with many video clips needed 4.3 GB.
+  mem_limit: 6g
   # Two: one renders a video's frames, one encodes them.
   cpus: 2
   environment:

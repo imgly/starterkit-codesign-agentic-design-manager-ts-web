@@ -294,7 +294,8 @@ export function openEditorModal(
       ]);
 
       await cesdk.actions.run('zoom.toPage', { page: 'first', autoFit: true });
-      cesdk.engine.editor.onHistoryUpdated(() => {
+      cesdk.engine.editor.onHistoryUpdatedWithKind((kind) => {
+        if (kind === 'Activated') return;
         dirty = true;
         if (dialog.dataset.state === 'saved') state('ready');
       });

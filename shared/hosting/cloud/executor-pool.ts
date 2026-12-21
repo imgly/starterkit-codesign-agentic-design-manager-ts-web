@@ -62,7 +62,7 @@ export function executorPool(
       }
       if (Date.now() + pollMs > until) {
         throw new Error(
-          `all ${urls.length} executors serve another conversation: one is free again about 3½ minutes after its conversation's last call, or start more`
+          `all ${urls.length} executors serve another conversation: one is free again about a minute after its conversation's last call, or start more`
         );
       }
       signal?.throwIfAborted();

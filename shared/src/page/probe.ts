@@ -1,4 +1,4 @@
-// Tells missing from invalid gateway credentials before the first turn, as the AI editor starter kit does.
+// Tells missing from invalid gateway credentials before the first turn.
 
 export type GatewayProbe =
   | { status: 'ok' }

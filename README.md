@@ -29,7 +29,7 @@ Terms used below: **CE.SDK** is IMG.LY's design engine and editor. A
 (`@imgly/codesign-sdk`) gives an AI model the tools to find, read, change,
 preview and export designs. The **executor** is where those tools run a
 CE.SDK engine: IMG.LY's published Docker image,
-`imgly/codesign-executor:1.86.0-video` (its video image), which you run unchanged. The
+`imgly/codesign-executor:1.88.0-video` (its video image), which you run unchanged. The
 **runner** is your server that runs the agent loop with those tools
 (`src/hosting/cloud/runner/`, a Node server). The **store** keeps designs and
 files and serves them by URL.
@@ -187,15 +187,13 @@ it a token.
   `https` address, and the executors need no proxy: drop it, or restrict it
   to your store's host.
 - **Video is on**: the executors run the video image,
-  `imgly/codesign-executor:1.86.0-video`, so the agent exports MP4, WebM, M4A,
-  WAV and WebM audio, and each executor gets 2 CPUs and 2 GB, as
+  `imgly/codesign-executor:1.88.0-video`, so the agent exports MP4, WebM, M4A,
+  WAV and WebM audio, and each executor gets 2 CPUs and 6 GB, as
   [a video executor needs](https://img.ly/docs/cesdk/codesign/deploy/host-the-executor-cdshst/#size-video-executors).
-  The video image is x64 only: on an arm64 machine, such as a Mac with Apple
-  silicon, Docker runs it emulated and far slower. To export images only at
-  full speed there, set `EXECUTOR_IMAGE=imgly/codesign-executor:1.86.0` in
-  `.env`.
-- **Each executor serves one conversation** (a chat, here), exits about 3½
-  minutes after its last call and restarts empty. Two executors are two chats
+  To export images only, set `EXECUTOR_IMAGE=imgly/codesign-executor:1.88.0`
+  in `.env`.
+- **Each executor serves one conversation** (a chat, here), exits about a
+  minute after its last call and restarts empty. Two executors are two chats
   at a time; a third waits up to 60 s, then fails with a message. Add services
   to `compose.yaml` and URLs to `EXECUTOR_URLS` for more.
 - **The runner keeps chats in memory.** The conversation is saved to the store
