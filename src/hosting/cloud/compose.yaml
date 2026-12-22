@@ -9,7 +9,7 @@ name: codesign-design-manager
 
 x-executor:
   &executor # IMG.LY's published video image, the same version as this starter kit's @imgly/codesign-sdk.
-  image: ${EXECUTOR_IMAGE:-imgly/codesign-executor:1.88.0-video}
+  image: ${EXECUTOR_IMAGE:-imgly/codesign-executor:1.89.0-video}
   # One conversation per executor: it exits about a minute after that conversation's last call and comes back empty.
   # The binding and /tmp are in memory, so the restarted container is a clean one that no conversation holds.
   restart: always
